@@ -1,6 +1,6 @@
 # ru. store
 
-Plugin và module cho app nghe nhạc **ru.** trên iPhone. Trong app: Cài đặt → Nguồn nhạc → Plugin → Cửa hàng, bấm **Tải**.
+Plugin và module cho app nghe nhạc **ru.** trên iPhone. Trong app: Cài đặt → Cửa hàng, bấm **Tải** (từ bản sau 1.4.17).
 
 | Tên | Loại | Để làm gì |
 |---|---|---|
