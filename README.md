@@ -16,4 +16,4 @@ Plugin và module cho app nghe nhạc **ru.** trên iPhone. Trong app: Cài đ�
 
 Module lớn thì đặt vào `modules/` và đính kèm vào release ghi ở `"release"` trước khi push `catalog.json`.
 
-Mô hình Karaoke: Spleeter 2stems của Deezer, giấy phép MIT, xem [KARAOKE-LICENSE.txt](KARAOKE-LICENSE.txt).
+Mô hình Karaoke: UVR MDX-Net Voc FT của Kimberley Jensen, dự án [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui), bản Core ML của [Gyoom](https://huggingface.co/gyoom/UVR-MDX-CoreML), giấy phép MIT, xem [KARAOKE-LICENSE.txt](KARAOKE-LICENSE.txt).

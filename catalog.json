@@ -5,15 +5,16 @@
       "id": "karaoke",
       "type": "module",
       "title": "Karaoke",
-      "version": "1.0",
+      "version": "2.0",
       "icon": "music.mic",
       "summary": {
         "vi": "Tắt giọng ca sĩ để bạn hát, hoặc chỉ nghe riêng giọng. Tách ngay trên iPhone.",
         "en": "Turns the singer off so you can sing, or plays only the voice. Works on the iPhone itself."
       },
-      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-1.0/karaoke-1.0.rumodule",
-      "size": 19775326,
-      "sha256": "8f015eef874bb38d738521f270e1c7e2dff6d8a213226b0069d88d6c695d75b0"
+      "minApp": "1.4.18",
+      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-2.0/karaoke-2.0.rumodule",
+      "size": 14603620,
+      "sha256": "09ad9f13e3d3dea4da24dcea6eb4017bd70ccc5bbe3d1d02e2fac2c9e0c04101"
     },
     {
       "id": "flyos",
