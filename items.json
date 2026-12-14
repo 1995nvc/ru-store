@@ -1,16 +1,42 @@
 [
   {
-    "id": "karaoke",
+    "id": "karaoke-voc-ft",
     "type": "module",
-    "title": "Karaoke",
-    "version": "2.0",
+    "title": "Voc FT",
+    "version": "1.0",
     "icon": "music.mic",
-    "release": "karaoke-2.0",
+    "release": "karaoke-models",
+    "minApp": "1.4.18",
     "summary": {
-      "vi": "Tắt giọng ca sĩ để bạn hát, hoặc chỉ nghe riêng giọng. Tách ngay trên iPhone.",
-      "en": "Turns the singer off so you can sing, or plays only the voice. Works on the iPhone itself."
-    },
-    "minApp": "1.4.18"
+      "vi": "Tách sạch nhất trong các bài đo. Nên chọn cái này.",
+      "en": "The cleanest in our measurements. Start with this one."
+    }
+  },
+  {
+    "id": "karaoke-inst-hq-3",
+    "type": "module",
+    "title": "Inst HQ 3",
+    "version": "1.0",
+    "icon": "music.mic",
+    "release": "karaoke-models",
+    "minApp": "1.4.18",
+    "summary": {
+      "vi": "Huấn luyện riêng để lấy nhạc nền. Sạch gần bằng Voc FT, tiếng nhạc khác một chút.",
+      "en": "Trained to bring out the music. Almost as clean as Voc FT, with a slightly different sound."
+    }
+  },
+  {
+    "id": "karaoke-spleeter",
+    "type": "module",
+    "title": "Spleeter",
+    "version": "1.0",
+    "icon": "music.mic",
+    "release": "karaoke-models",
+    "minApp": "1.4.18",
+    "summary": {
+      "vi": "Nhẹ máy và tách nhanh nhất, nhưng kém sạch hơn.",
+      "en": "The fastest and easiest on the battery, but less clean."
+    }
   },
   {
     "id": "flyos",

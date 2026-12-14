@@ -2,19 +2,49 @@
   "format": 1,
   "items": [
     {
-      "id": "karaoke",
+      "id": "karaoke-voc-ft",
       "type": "module",
-      "title": "Karaoke",
-      "version": "2.0",
+      "title": "Voc FT",
+      "version": "1.0",
       "icon": "music.mic",
-      "summary": {
-        "vi": "Tắt giọng ca sĩ để bạn hát, hoặc chỉ nghe riêng giọng. Tách ngay trên iPhone.",
-        "en": "Turns the singer off so you can sing, or plays only the voice. Works on the iPhone itself."
-      },
       "minApp": "1.4.18",
-      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-2.0/karaoke-2.0.rumodule",
-      "size": 14603620,
-      "sha256": "09ad9f13e3d3dea4da24dcea6eb4017bd70ccc5bbe3d1d02e2fac2c9e0c04101"
+      "summary": {
+        "vi": "Tách sạch nhất trong các bài đo. Nên chọn cái này.",
+        "en": "The cleanest in our measurements. Start with this one."
+      },
+      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-voc-ft-1.0.rumodule",
+      "size": 14603716,
+      "sha256": "2414230789bea6d45c9698f38f77865c070bc829a9ce7d18bee8e8f0bec20816"
+    },
+    {
+      "id": "karaoke-inst-hq-3",
+      "type": "module",
+      "title": "Inst HQ 3",
+      "version": "1.0",
+      "icon": "music.mic",
+      "minApp": "1.4.18",
+      "summary": {
+        "vi": "Huấn luyện riêng để lấy nhạc nền. Sạch gần bằng Voc FT, tiếng nhạc khác một chút.",
+        "en": "Trained to bring out the music. Almost as clean as Voc FT, with a slightly different sound."
+      },
+      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-inst-hq-3-1.0.rumodule",
+      "size": 14789621,
+      "sha256": "ae994e82ee65e61c33e596c31841e685418e46caaa938035d5a628af76a2a36a"
+    },
+    {
+      "id": "karaoke-spleeter",
+      "type": "module",
+      "title": "Spleeter",
+      "version": "1.0",
+      "icon": "music.mic",
+      "minApp": "1.4.18",
+      "summary": {
+        "vi": "Nhẹ máy và tách nhanh nhất, nhưng kém sạch hơn.",
+        "en": "The fastest and easiest on the battery, but less clean."
+      },
+      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-spleeter-1.0.rumodule",
+      "size": 19775262,
+      "sha256": "1d563f09bea35e17d3c249a00389d96849e4aad34aa10ecf66e91e8841a06d06"
     },
     {
       "id": "flyos",
