@@ -1,0 +1,321 @@
+// ru. server plugin — connects ru. to a ru. web server (music.mca.vn or your own): login, the server's library,
+// streams and covers, two-way favourites / playlists / history, and the playback hub (control and move playback
+// between devices, like the web app). Ported from the app's built-in code (NativeRuServer + SocketIO.swift).
+//
+// Kind "source": see SourcePlugin.swift. The app keeps the library, the player and the hub logic (RemoteHub);
+// this plugin speaks the server: HTTP API, the app session cookie, and Socket.IO v4 over a WebSocket.
+
+const TIMEOUT_API = 30, TIMEOUT_LOGIN = 20;
+
+// --- HTTP ---------------------------------------------------------------------------------------------------------
+
+function cookie(token) { return token ? { Cookie: "melo_session=" + token } : {}; }
+
+// GET/POST/PUT/DELETE {base}/api{path}. Errors: "HTTP:<status>:<server message>" (the app turns them into messages).
+async function call(base, token, path, method, body) {
+  const headers = Object.assign({ Accept: "application/json" }, cookie(token));
+  const opts = { url: base + "/api" + path, method: method || "GET", headers, timeout: TIMEOUT_API, session: "app" };
+  if (body !== undefined) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await ru.http(opts);
+  let json = null;
+  try { json = JSON.parse(r.body); } catch (e) {}
+  if (r.status < 200 || r.status >= 300) {
+    const message = json && typeof json.error === "string" ? json.error : "";
+    throw new Error("HTTP:" + r.status + ":" + message);
+  }
+  return json === null ? {} : json;
+}
+
+// Same as the app's escape: URL-path characters minus "/".
+function esc(s) {
+  return encodeURIComponent(s).replace(/%24/g, "$").replace(/%26/g, "&").replace(/%2B/g, "+").replace(/%2C/g, ",")
+    .replace(/%3A/g, ":").replace(/%3B/g, ";").replace(/%3D/g, "=").replace(/%40/g, "@");
+}
+
+const str = (v) => (typeof v === "string" ? v : null);
+const num = (v) => (typeof v === "number" ? v : null);
+const int = (v) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+const strings = (v) => (Array.isArray(v) && v.every((x) => typeof x === "string") ? v : null);
+const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+// Like Swift's `as? [[String: Any]] ?? []`: one entry that isn't an object makes the whole list empty.
+const objects = (v) => (Array.isArray(v) && v.every(isObject) ? v : []);
+
+// The "v" of a cover link's query (…/cover?v=abc), like URLComponents' first "v" item.
+function coverVersion(link) {
+  const q = link.indexOf("?");
+  if (q < 0) return null;
+  for (const part of link.slice(q + 1).split("#")[0].split("&")) {
+    const eq = part.indexOf("=");
+    const name = eq < 0 ? part : part.slice(0, eq);
+    let n = name;
+    try { n = decodeURIComponent(name); } catch (e) {}
+    if (n !== "v") continue;
+    if (eq < 0) return null;
+    try { return decodeURIComponent(part.slice(eq + 1)); } catch (e) { return part.slice(eq + 1); }
+  }
+  return null;
+}
+
+// --- Socket.IO v4 client (Engine.IO 4, WebSocket only), as SocketIO.swift ----------------------------------------
+
+const io = {
+  url: null, headers: {}, ws: null, generation: 0, connected: false, wanted: false, retry: 0, nextAck: 0, acks: {},
+
+  connect(base, headers) {
+    const m = /^(https?):\/\/([^\/?#]+)/i.exec(base);
+    if (!m) return;
+    this.url = (m[1].toLowerCase() === "http" ? "ws" : "wss") + "://" + m[2] + "/socket.io/?EIO=4&transport=websocket";
+    this.headers = headers;
+    this.wanted = true;
+    this.open();
+  },
+  disconnect() { this.wanted = false; this.close("client"); },
+  reconnectIfNeeded() { if (this.wanted && !this.connected) { this.retry = 0; this.open(); } },
+
+  emit(event, payload, ack) {
+    if (!this.connected) { if (ack) ack({ error: "offline" }); return; }
+    let prefix = "42";
+    if (ack) { this.nextAck += 1; this.acks[this.nextAck] = ack; prefix += String(this.nextAck); }
+    const args = payload === undefined ? [event] : [event, payload];
+    this.send(prefix + JSON.stringify(args));
+  },
+  request(event, payload, timeout) {
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; resolve(v); } };
+      this.emit(event, payload, (r) => finish(r && typeof r === "object" && !Array.isArray(r) ? r : {}));
+      ru.sleep((timeout || 15) * 1000).then(() => finish({ error: "timeout" }));
+    });
+  },
+
+  open() {
+    this.close("reopen", false);
+    if (!this.url) return;
+    this.generation += 1;
+    const gen = this.generation;
+    this.ws = ru.wsOpen({ url: this.url, headers: this.headers, timeout: 20 }, (type, data) => {
+      if (gen !== this.generation) return;
+      if (type === "message") this.handle(data);
+      else if (type === "close") { this.ws = null; this.close("network"); this.scheduleReconnect(); }
+    });
+  },
+  close(reason, notify) {
+    const was = this.connected;
+    this.connected = false;
+    if (this.ws !== null) { ru.wsClose(this.ws); this.ws = null; }
+    const acks = this.acks;
+    this.acks = {};
+    for (const id in acks) acks[id]({ error: "disconnected" });
+    if (was && notify !== false) ru.host("disconnect", reason);
+  },
+  scheduleReconnect() {
+    if (!this.wanted) return;
+    this.retry += 1;
+    const delay = Math.min(30, Math.pow(2, Math.min(this.retry, 5))); // 2, 4, 8, 16, 30 s
+    const gen = this.generation;
+    ru.sleep(delay * 1000).then(() => { if (gen === this.generation && this.wanted && !this.connected) this.open(); });
+  },
+  send(text) { if (this.ws !== null) ru.wsSend(this.ws, text); },
+
+  handle(packet) {
+    if (!packet) return;
+    switch (packet[0]) {
+      case "0": this.send("40"); break;                                  // engine open → join the default namespace
+      case "2": this.send("3"); break;                                   // ping → pong
+      case "1": this.close("server"); this.scheduleReconnect(); break;
+      case "4": this.handleSocket(packet.slice(1)); break;
+    }
+  },
+  handleSocket(body) {
+    if (!body) return;
+    const kind = body[0];
+    let rest = body.slice(1);
+    if (rest[0] === "/") { const comma = rest.indexOf(","); if (comma >= 0) rest = rest.slice(comma + 1); } // namespace
+    const digits = /^\d*/.exec(rest)[0];
+    const id = digits.length ? parseInt(digits, 10) : null;
+    rest = rest.slice(digits.length);
+    let data = null;
+    if (rest.length) { try { data = JSON.parse(rest); } catch (e) { data = null; } }
+    switch (kind) {
+      case "0": this.connected = true; this.retry = 0; ru.host("connect", null); break;
+      case "1": this.close("server"); this.scheduleReconnect(); break;
+      case "4": this.close(data && typeof data.message === "string" ? data.message : "refused"); this.wanted = false; break;
+      case "2": {
+        if (!Array.isArray(data) || typeof data[0] !== "string") return;
+        const payload = data.length > 1 ? data[1] : null;
+        const reply = id === null ? null : (response) => this.send("43" + id + JSON.stringify([response === undefined ? null : response]));
+        onServerEvent(data[0], payload, reply);
+        break;
+      }
+      case "3": {
+        if (id === null || !this.acks[id]) return;
+        const ack = this.acks[id];
+        delete this.acks[id];
+        ack(Array.isArray(data) ? data[0] : undefined);
+        break;
+      }
+    }
+  },
+};
+
+// Server events → the app (RemoteHub): plain events go through ru.host, requests that want an answer through ru.ask.
+function onServerEvent(event, payload, reply) {
+  switch (event) {
+    case "playback.state": ru.host("state", payload); break;
+    case "devices": ru.host("devices", payload); break;
+    case "library.changed": ru.host("libraryChanged", payload); break;
+    case "player.prepare": case "player.pause": case "player.commit": case "player.sync": {
+      const name = event.slice("player.".length);
+      if (reply === null) { ru.host(name, payload); return; }
+      ru.ask(name, payload).then((answer) => reply(answer));
+      break;
+    }
+  }
+}
+
+// --- The plugin --------------------------------------------------------------------------------------------------
+
+ru.register({
+  id: "ru-server",
+  kind: "source",
+  sourceKind: "ru",
+  title: "ru. server",
+  icon: "dot.radiowaves.up.forward",
+  version: "1.1",
+  // What the app shows for this source (Add source, the form, Settings). The app has no texts of its own for it.
+  ui: {
+    name: "Máy chủ ru.",
+    detail: "Bản web của bạn (music.mca.vn): đồng bộ thư viện, yêu thích, playlist và điều khiển phát giữa các thiết bị",
+    hint: "Máy chủ ru. của bạn (bản web). Thư viện, yêu thích, playlist và lịch sử nghe được đồng bộ hai chiều; điều khiển và chuyển nhạc giữa các thiết bị như trên web. Tên đăng nhập là email tài khoản web.",
+    url: "https://music.mca.vn",
+    userLabel: "Email",
+  },
+  spec: {
+    authHeader: "Cookie", authValue: "melo_session={token}",
+    stream: "{base}/api/tracks/{id}/stream", cover: "{base}/api/tracks/{id}/cover", coverVersion: "v", coverSize: "s",
+  },
+
+  // Email + password → { token, name }. Errors: "LOGIN:<status>:<server message>".
+  async login(base, email, password) {
+    const r = await ru.http({ url: base + "/api/auth/login", method: "POST", timeout: TIMEOUT_LOGIN, session: "app",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, app: true }) });
+    let json = null;
+    try { json = JSON.parse(r.body); } catch (e) {}
+    if (r.status !== 200 || !json || typeof json.token !== "string") {
+      throw new Error("LOGIN:" + r.status + ":" + (json && typeof json.error === "string" ? json.error : ""));
+    }
+    return { token: json.token, name: json.user && typeof json.user.name === "string" ? json.user.name : "" };
+  },
+
+  // The server's library in plain shape: tracks, favourite ids, playlists, recent plays.
+  async library(base, token) {
+    const lib = await call(base, token, "/library");
+    if (!lib || typeof lib !== "object" || Array.isArray(lib)) throw new Error("BADLIB");
+    const rows = objects(lib.tracks);
+    const tracks = [];
+    for (const r of rows) {
+      if (typeof r.id !== "string" || r.available === false) continue;
+      const q = isObject(r.quality) ? r.quality : null;
+      const t = {
+        id: r.id,
+        title: str(r.title) !== null ? r.title : "Không tên",
+        artist: str(r.artist) !== null ? r.artist : "Nghệ sĩ chưa rõ",
+        album: str(r.album) !== null ? r.album : "",
+        genre: str(r.genre) !== null ? r.genre : "",
+        duration: num(r.duration) !== null ? r.duration : 0,
+        codec: (q && str(q.codec) !== null ? q.codec : (str(r.codec) !== null ? r.codec : "")).toUpperCase(),
+        sampleRate: q ? int(q.sampleRate) : null,
+        bitDepth: q ? int(q.bitsPerSample) : null,
+        bitrate: q ? int(q.bitrate) : null,
+        folder: str(r.folder),
+      };
+      if (typeof r.cover === "string") {
+        const v = coverVersion(r.cover);
+        if (v !== null) t.coverVersion = v; else t.cover = true;
+      }
+      tracks.push(t);
+    }
+    const playlists = [];
+    for (const p of objects(lib.playlists)) {
+      if (typeof p.id !== "string") continue;
+      playlists.push({ id: p.id, name: str(p.name) !== null ? p.name : "Playlist", trackIds: strings(p.trackIds) || [],
+        createdAt: num(p.createdAt) });
+    }
+    const recent = [];
+    for (const r of objects(lib.recent)) {
+      if (typeof r.trackId !== "string") continue;
+      recent.push({ trackId: r.trackId, playedAt: num(r.playedAt) !== null ? r.playedAt : 0,
+        playCount: int(r.playCount) !== null ? r.playCount : 1 });
+    }
+    // Radio stations and podcast episodes the account played (the web keeps them out of the library): the hub
+    // can play them on any device, so the app needs their names and whether they are live.
+    const ext = [];
+    for (const r of objects(lib.extTracks)) {
+      if (typeof r.id !== "string") continue;
+      ext.push({ id: r.id, title: str(r.title) !== null ? r.title : "Radio", artist: str(r.artist) !== null ? r.artist : "",
+        album: str(r.album) !== null ? r.album : "", duration: num(r.duration) !== null ? r.duration : 0,
+        codec: str(r.codec) !== null ? r.codec.toUpperCase() : "", live: r.live === true, hls: r.hls === true,
+        extension: str(r.extension), cover: typeof r.cover === "string" });
+    }
+    return { tracks, favorites: strings(lib.favorites) || [], playlists, recent, ext };
+  },
+
+  // A radio station (radio-browser id + name) → the server's track id, so another device can play it. The server only
+  // plays stations it listed itself: search it by name first, then ask for it by id. null when not found.
+  async extRadio(base, token, uuid, name) {
+    try { await call(base, token, "/extensions/radio-browser/search?q=" + encodeURIComponent(String(name).slice(0, 100))); } catch (e) {}
+    const r = await call(base, token, "/extensions/radio-browser/play", "POST", { keys: [uuid] });
+    const ids = strings(r.trackIds) || [];
+    return ids.length ? ids[0] : null;
+  },
+
+  // Podcast episodes (by title, in order) of one show → the server's track ids (null where not found). The show is
+  // found by its Apple Podcasts id, or by its title when the app no longer knows the id.
+  async extPodcast(base, token, showId, showTitle, titles) {
+    const fold = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    let id = typeof showId === "string" && /^\d{1,15}$/.test(showId) ? showId : null;
+    if (id === null) {
+      const found = await call(base, token, "/podcasts/search?q=" + encodeURIComponent(String(showTitle).slice(0, 100)));
+      const shows = objects(found.shows);
+      const hit = shows.find((s) => fold(s.title) === fold(showTitle)) || shows[0];
+      if (!hit || typeof hit.id !== "string") return titles.map(() => null);
+      id = hit.id;
+    }
+    const show = await call(base, token, "/podcasts/" + esc(id));
+    const byTitle = new Map();
+    for (const e of objects(show.episodes)) if (typeof e.key === "string" && !byTitle.has(fold(e.title))) byTitle.set(fold(e.title), e.key);
+    const keys = titles.map((t) => byTitle.get(fold(t)) || null);
+    const wanted = keys.filter((k) => k !== null);
+    if (!wanted.length) return titles.map(() => null);
+    const r = await call(base, token, "/extensions/podcasts/play", "POST", { keys: wanted });
+    const ids = strings(r.trackIds) || [];
+    let i = 0;
+    return keys.map((k) => (k === null ? null : (ids[i++] || null)));
+  },
+
+  // Two-way changes (the app fires and forgets; the next sync settles any difference).
+  async favorite(base, token, id, on) { await call(base, token, "/favorites/" + esc(id), "PUT", { favorite: on }); },
+  async played(base, token, id) { await call(base, token, "/tracks/" + esc(id) + "/played", "POST"); },
+  async createPlaylist(base, token, name, ids) {
+    let res;
+    try { res = await call(base, token, "/playlists", "POST", { name }); } catch (e) { return null; }
+    const id = res && res.playlist && typeof res.playlist.id === "string" ? res.playlist.id : null;
+    if (id === null) return null;
+    if (ids.length) { try { await call(base, token, "/playlists/" + esc(id), "PUT", { trackIds: ids }); } catch (e) {} }
+    return id;
+  },
+  async updatePlaylist(base, token, id, name, ids) { await call(base, token, "/playlists/" + esc(id), "PUT", { name, trackIds: ids }); },
+  async deletePlaylist(base, token, id) { await call(base, token, "/playlists/" + esc(id), "DELETE"); },
+
+  // Playback hub (RemoteHub drives these; see HubLink.swift).
+  hubConnect(cfg) { io.connect(cfg.base, cookie(cfg.token)); },
+  hubDisconnect() { io.disconnect(); },
+  hubResume() { io.reconnectIfNeeded(); },
+  hubRegister(device) { return io.request("device.register", { id: device.id, name: device.name, secret: device.secret }, 15); },
+  hubReady() { io.emit("device.ready", { ready: true }); },
+  hubRename(name) { io.emit("device.rename", { name }); },
+  hubCommand(payload) { return io.request("playback.command", payload, 60); },
+  hubHandoff(payload) { return io.request("handoff.request", payload, 60); },
+  hubEnded(payload) { io.emit("playback.ended", payload, () => {}); },
+  hubProgress(payload) { io.emit("playback.progress", payload, () => {}); },
+});

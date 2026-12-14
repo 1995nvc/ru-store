@@ -1,0 +1,205 @@
+// FlyOS plugin for ru. — network music players by Butterfly Audio Labs (an MPD streamer on a Raspberry Pi).
+// Found over Bonjour ("FlyOS on …" as _http._tcp) or added by address, and driven over their JSON API:
+// GET /api/state, POST /api/player {cmd, value}, POST /api/queue/add {uris, mode}, POST /api/queue/op {op, pos}.
+// Every request carries the "X-FlyOS: 1" header. "All songs" and song tags use MPD on port 6600.
+//
+// Plugin format: see PluginModule.swift. Values use ru.'s shared shapes (NetPlayers.swift).
+
+const MPD_PORT = 6600;
+
+// Same characters as iOS's urlQueryAllowed minus & = + ? # (what the app used before plugins).
+function q(s) {
+  return encodeURIComponent(s).replace(/%24/g, "$").replace(/%2C/g, ",").replace(/%2F/g, "/")
+    .replace(/%3A/g, ":").replace(/%3B/g, ";").replace(/%40/g, "@");
+}
+const str = (v) => (typeof v === "string" ? v : "");
+const num = (v, d) => (typeof v === "number" ? v : d);
+const hostOf = (base) => { const m = /^[a-z]+:\/\/([^\/:]+)/i.exec(base); return m ? m[1] : null; };
+const lastPath = (p) => { const parts = p.split("/").filter((x) => x.length); return parts.length ? parts[parts.length - 1] : p; };
+
+async function get(base, path) {
+  const r = await ru.http({ url: base + path, headers: { "X-FlyOS": "1" }, timeout: path.indexOf("/api/state") === 0 ? 6 : 20 });
+  if (r.status !== 200) throw new Error("FlyOS không trả lời.");
+  return JSON.parse(r.body);
+}
+async function post(base, path, body, timeout) {
+  const r = await ru.http({ method: "POST", url: base + path, timeout: timeout || 10,
+    headers: { "Content-Type": "application/json", "X-FlyOS": "1" }, body: JSON.stringify(body) });
+  let obj = {};
+  try { obj = JSON.parse(r.body); } catch (e) {}
+  if (obj && typeof obj.error === "string") throw new Error(obj.error);
+  if (r.status !== 200) throw new Error("FlyOS không nhận lệnh.");
+  return obj;
+}
+async function items(base, path) {
+  const o = await get(base, path);
+  return (o && Array.isArray(o.items)) ? o.items : [];
+}
+
+function song(o) {
+  const file = typeof o.file === "string" ? o.file : (typeof o.uri === "string" ? o.uri : null);
+  if (file === null) return null;
+  return { file, title: str(o.title), artist: str(o.artist), album: str(o.album), year: str(o.date), genre: str(o.genre),
+    track: str(o.track), duration: num(o.duration, 0), format: str(o.format), modified: str(o.last_modified) };
+}
+function album(o) {
+  if (typeof o.dir !== "string") return null;
+  return { dir: o.dir, name: str(o.album), artist: str(o.artist), parent: str(o.parent), count: num(o.n, 0), uri: str(o.uri) };
+}
+const songs = (list) => list.map(song).filter((s) => s);
+const albums = (list) => list.map(album).filter((a) => a);
+
+/// One MPD command, read until its final OK / ACK (no "close": MPD drops what's still unsent when it closes).
+function mpdQuery(host, command) {
+  return ru.tcp({ host, port: MPD_PORT, greeting: true, send: command + "\n", done: "\\nOK\\n\\z|\\nACK |^ACK ", timeout: 30 });
+}
+
+ru.register({
+  id: "flyos",
+  title: "FlyOS",
+  icon: "hifispeaker.fill",
+  version: "1.0",
+  addressHint: "flyos.local hoặc 192.168.1.20",
+  discovery: { bonjour: "_http._tcp", match: "flyos" },
+  urls: {
+    artURL: "{base}/api/art?uri={file}",
+    "thumbURL.dir": "{base}/api/thumb?dir={dir}",
+    "thumbURL.file": "{base}/api/thumb?uri={file}",
+  },
+
+  async deviceName(base) {
+    const o = await get(base, "/api/settings");
+    return (o && typeof o.name === "string" && o.name.length) ? o.name : null;
+  },
+
+  // MARK: Playback
+
+  async state(d) {
+    const o = await get(d.base, "/api/state");
+    if (!o || typeof o !== "object") throw new Error("FlyOS");
+    const st = typeof o.state === "string" ? o.state : "stop";
+    const s = {
+      playing: st === "play", paused: st === "pause",
+      elapsed: num(o.elapsed, 0), duration: num(o.duration, 0), volume: num(o.volume, 100), pos: num(o.pos, -1),
+      error: typeof o.error === "string" ? o.error : null,
+      queueVersion: num(o.queue_version, -1), random: typeof o.random === "boolean" ? o.random : false,
+    };
+    const so = o.song;
+    if (so && typeof so === "object") {
+      for (const k of ["file", "title", "artist", "album", "format"]) if (typeof so[k] === "string") s[k] = so[k];
+      if (typeof so.station_logo === "string" && so.station_logo.length) s.logo = so.station_logo;
+      if (s.duration === 0) s.duration = num(so.duration, 0);
+    }
+    return s;
+  },
+  async player(d, cmd, value) {
+    const body = { cmd };
+    if (value !== null && value !== undefined) body.value = value;
+    await post(d.base, "/api/player", body);
+  },
+  async queueAdd(d, uris, mode) { await post(d.base, "/api/queue/add", { uris, mode }, 30); },
+  async queueOp(d, op, extra) { await post(d.base, "/api/queue/op", Object.assign({}, extra, { op: (extra && extra.op) || op })); },
+  async queue(d) { return songs(await items(d.base, "/api/queue")); },
+
+  // Songs sent by ru. as links. A saved "radio station" is the only way the player's own screen shows an artist line
+  // and artwork for a link: ru. keeps one for the song playing (named after the artist, with its cover).
+  async showNowPlaying(d, name, url, logo) {
+    try { await post(d.base, "/api/radios", { op: "add", name, url, logo, genre: "ru.", country: "" }); } catch (e) {}
+  },
+  async clearNowPlaying(d, url) {
+    try { await post(d.base, "/api/radios", { op: "delete", url }); } catch (e) {}
+  },
+  /// Removes stations ru. left behind (links into a phone's cast server: …/c/<8 hex>/…).
+  async clearLeftovers(d) {
+    let o;
+    try { o = await get(d.base, "/api/radios"); } catch (e) { return; }
+    if (!o || !Array.isArray(o.items)) return;
+    for (const item of o.items) {
+      if (typeof item.url !== "string") continue;
+      if (item.genre === "ru." || /:\d+\/c\/[0-9a-f]{8}\//.test(item.url)) await this.clearNowPlaying(d, item.url);
+    }
+  },
+  /// Gives songs sent as links their title / artist / album on the player (MPD "addtagid", remote songs only).
+  async tag(d, tracks) {
+    let o;
+    try { o = await get(d.base, "/api/queue"); } catch (e) { return; }
+    if (!o || !Array.isArray(o.items)) return;
+    const qt = (s) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ") + '"';
+    const lines = ["command_list_begin"];
+    for (const item of o.items) {
+      const t = typeof item.file === "string" ? tracks[item.file] : null;
+      const id = typeof item.id === "string" ? item.id : (typeof item.id === "number" ? String(item.id) : null);
+      if (!t || id === null) continue;
+      if (t.title) lines.push(`addtagid ${id} title ${qt(t.title)}`);
+      if (t.artist) lines.push(`addtagid ${id} artist ${qt(t.artist)}`);
+      if (t.album) lines.push(`addtagid ${id} album ${qt(t.album)}`);
+      if (t.track > 0) lines.push(`addtagid ${id} track ${t.track}`);
+      if (t.year > 0) lines.push(`addtagid ${id} date ${t.year}`);
+    }
+    const host = hostOf(d.base);
+    if (lines.length < 2 || !host) return;
+    lines.push("command_list_end", "close");
+    await ru.tcp({ host, port: MPD_PORT, send: lines.join("\n") + "\n", timeout: 6 });
+  },
+
+  // MARK: Library
+
+  async stats(d) {
+    const o = await get(d.base, "/api/stats");
+    return { songs: num(o.songs, 0), albums: num(o.albums, 0), artists: num(o.artists, 0) };
+  },
+  async albums(d) { return albums(await items(d.base, "/api/albums")); },
+  async albumSongs(d, dir) { return songs(await items(d.base, "/api/album?dir=" + q(dir))); },
+  async artists(d) {
+    const o = await get(d.base, "/api/artists");
+    return (o && Array.isArray(o.items)) ? o.items.filter((x) => typeof x === "string") : [];
+  },
+  async artistAlbums(d, name) { return albums(await items(d.base, "/api/artist?name=" + q(name))); },
+  async search(d, text) { return songs(await items(d.base, "/api/search?q=" + q(text))); },
+  async browse(d, path) {
+    const list = await items(d.base, "/api/browse?path=" + q(path));
+    const out = [];
+    for (const o of list) {
+      if (o.type === "dir" && typeof o.uri === "string") {
+        const e = { uri: o.uri };
+        if (typeof o.name === "string") e.name = o.name;
+        out.push(e);
+        continue;
+      }
+      const s = song(o);
+      if (s) out.push({ uri: s.file, song: s });
+    }
+    return out;
+  },
+  /// Every song on the player's drives, with tags, format and date (MPD: the web API has no "all songs" list).
+  async allSongs(d) {
+    const host = hostOf(d.base);
+    if (!host) return [];
+    const text = (await mpdQuery(host, "listallinfo")) || "";
+    const out = [];
+    let cur = {};
+    const flush = () => {
+      const file = cur.file;
+      if (file !== undefined && file.indexOf("$RECYCLE.BIN") < 0 && file.indexOf("/.") < 0) {
+        const raw = cur.duration !== undefined ? cur.duration : cur.Time;
+        const dur = raw === undefined || raw === "" ? 0 : Number(raw);
+        out.push({ file, title: cur.Title || "", artist: cur.Artist !== undefined ? cur.Artist : (cur.AlbumArtist || ""),
+          album: cur.Album || "", year: cur.Date || "", genre: cur.Genre || "", track: cur.Track || "",
+          duration: isFinite(dur) ? dur : 0,
+          format: cur.Format || "", modified: cur.Added !== undefined ? cur.Added : (cur["Last-Modified"] || "") });
+      }
+      cur = {};
+    };
+    for (const line of text.split("\n")) {
+      if (!line.length) continue;
+      const i = line.indexOf(":");
+      if (i < 0) continue;
+      const key = line.slice(0, i), value = line.slice(i + 1).replace(/^[ \t]+|[ \t]+$/g, "");
+      if (key === "file") { flush(); cur.file = value; }
+      else if (key === "directory" || key === "playlist") flush();
+      else if (cur.file !== undefined && cur[key] === undefined) cur[key] = value;
+    }
+    flush();
+    return out;
+  },
+});

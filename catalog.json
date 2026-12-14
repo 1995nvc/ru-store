@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "items": [
+    {
+      "id": "karaoke",
+      "type": "module",
+      "title": "Karaoke",
+      "version": "1.0",
+      "icon": "music.mic",
+      "summary": {
+        "vi": "Tắt giọng ca sĩ để bạn hát, hoặc chỉ nghe riêng giọng. Tách ngay trên iPhone.",
+        "en": "Turns the singer off so you can sing, or plays only the voice. Works on the iPhone itself."
+      },
+      "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-1.0/karaoke-1.0.rumodule",
+      "size": 19775326,
+      "sha256": "8f015eef874bb38d738521f270e1c7e2dff6d8a213226b0069d88d6c695d75b0"
+    },
+    {
+      "id": "flyos",
+      "type": "plugin",
+      "title": "FlyOS",
+      "version": "1.0",
+      "icon": "hifispeaker.fill",
+      "summary": {
+        "vi": "Tìm và điều khiển máy phát nhạc FlyOS trong mạng Wi‑Fi.",
+        "en": "Finds and controls FlyOS music players on your Wi‑Fi."
+      },
+      "url": "https://raw.githubusercontent.com/1995nvc/ru-store/main/plugins/flyos-1.0.ruplugin",
+      "size": 9786,
+      "sha256": "7736821189565d2d5aa66e6cd1aea1440aee289287a380c1bdb6ce2c79d94c7e"
+    },
+    {
+      "id": "ru-server",
+      "type": "plugin",
+      "title": "ru. server",
+      "version": "1.1",
+      "icon": "server.rack",
+      "summary": {
+        "vi": "Nghe thư viện trên máy chủ ru. của bạn và điều khiển nhạc giữa các thiết bị.",
+        "en": "Plays the library on your own ru. server and moves playback between devices."
+      },
+      "url": "https://raw.githubusercontent.com/1995nvc/ru-store/main/plugins/ru-server-1.1.ruplugin",
+      "size": 16437,
+      "sha256": "a47e336a1f03c673fb795f280fbb43816d0b8facfae6337524b64f8255a59fb9"
+    }
+  ]
+}
