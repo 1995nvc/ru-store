@@ -14,13 +14,7 @@
       },
       "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-voc-ft-1.0.rumodule",
       "size": 14603716,
-      "sha256": "2414230789bea6d45c9698f38f77865c070bc829a9ce7d18bee8e8f0bec20816",
-      "android": {
-        "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-voc-ft-android-1.0.rumodule",
-        "size": 33419456,
-        "sha256": "6ade2fe600272366ac891815d9f231abbf7f85ce545c10c45ac3acd984329745",
-        "minApp": "0.5.0"
-      }
+      "sha256": "2414230789bea6d45c9698f38f77865c070bc829a9ce7d18bee8e8f0bec20816"
     },
     {
       "id": "karaoke-inst-hq-3",
@@ -35,13 +29,7 @@
       },
       "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-inst-hq-3-1.0.rumodule",
       "size": 14789621,
-      "sha256": "ae994e82ee65e61c33e596c31841e685418e46caaa938035d5a628af76a2a36a",
-      "android": {
-        "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-inst-hq-3-android-1.0.rumodule",
-        "size": 33411232,
-        "sha256": "1f4a368178448f72f26a5a3513d31c65f935858e05b715be3c2f6e00ef1d85cf",
-        "minApp": "0.5.0"
-      }
+      "sha256": "ae994e82ee65e61c33e596c31841e685418e46caaa938035d5a628af76a2a36a"
     },
     {
       "id": "karaoke-spleeter",
@@ -76,15 +64,15 @@
       "id": "ru-server",
       "type": "plugin",
       "title": "ru. server",
-      "version": "1.1",
+      "version": "1.2",
       "icon": "server.rack",
       "summary": {
-        "vi": "Nghe thư viện trên máy chủ ru. của bạn và điều khiển nhạc giữa các thiết bị.",
-        "en": "Plays the library on your own ru. server and moves playback between devices."
+        "vi": "Nghe thư viện trên máy chủ ru. của bạn, điều khiển nhạc giữa các thiết bị, và Rewind tính cả lượt nghe trên web.",
+        "en": "Plays the library on your own ru. server, moves playback between devices, and Rewind counts what you play on the web."
       },
-      "url": "https://raw.githubusercontent.com/1995nvc/ru-store/main/plugins/ru-server-1.1.ruplugin",
-      "size": 16437,
-      "sha256": "a47e336a1f03c673fb795f280fbb43816d0b8facfae6337524b64f8255a59fb9"
+      "url": "https://raw.githubusercontent.com/1995nvc/ru-store/main/plugins/ru-server-1.2.ruplugin",
+      "size": 17505,
+      "sha256": "9e68871b8fe59f4da1ac5882a1a7a21adb950ceb00102b7e1b13ee1a0cdd6626"
     }
   ]
 }

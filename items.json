@@ -53,11 +53,11 @@
     "id": "ru-server",
     "type": "plugin",
     "title": "ru. server",
-    "version": "1.1",
+    "version": "1.2",
     "icon": "server.rack",
     "summary": {
-      "vi": "Nghe thư viện trên máy chủ ru. của bạn và điều khiển nhạc giữa các thiết bị.",
-      "en": "Plays the library on your own ru. server and moves playback between devices."
+      "vi": "Nghe thư viện trên máy chủ ru. của bạn, điều khiển nhạc giữa các thiết bị, và Rewind tính cả lượt nghe trên web.",
+      "en": "Plays the library on your own ru. server, moves playback between devices, and Rewind counts what you play on the web."
     }
   }
 ]
