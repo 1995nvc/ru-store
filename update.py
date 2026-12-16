@@ -9,6 +9,9 @@ import hashlib, json, pathlib, re, sys
 here = pathlib.Path(__file__).parent
 RAW = "https://raw.githubusercontent.com/1995nvc/ru-store/main/"
 REL = "https://github.com/1995nvc/ru-store/releases/download/"
+# Android builds of an item ("android": url, size, sha256, minApp) are written by hand into catalog.json: keep them.
+try: android = {i["id"]: i["android"] for i in json.loads((here / "catalog.json").read_text())["items"] if "android" in i}
+except FileNotFoundError: android = {}
 out = []
 for i in json.loads((here / "items.json").read_text()):
     i = dict(i); release = i.pop("release", None)
@@ -22,6 +25,7 @@ for i in json.loads((here / "items.json").read_text()):
             if not re.search(rf'^\s*{key}: "{re.escape(i[key])}"', src, re.M): sys.exit(f'{name}: {key} inside the file is not {i[key]}')
     i["url"] = f"{REL}{release}/{name}" if release else f"{RAW}plugins/{name}"
     i["size"] = len(data); i["sha256"] = hashlib.sha256(data).hexdigest()
+    if i["id"] in android: i["android"] = android[i["id"]]
     out.append(i)
 (here / "catalog.json").write_text(json.dumps({"format": 1, "items": out}, ensure_ascii=False, indent=2) + "\n")
 for i in out: print(i["id"], i["version"], i["size"], i["sha256"][:12], i["url"])

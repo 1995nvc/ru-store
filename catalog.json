@@ -14,7 +14,13 @@
       },
       "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-voc-ft-1.0.rumodule",
       "size": 14603716,
-      "sha256": "2414230789bea6d45c9698f38f77865c070bc829a9ce7d18bee8e8f0bec20816"
+      "sha256": "2414230789bea6d45c9698f38f77865c070bc829a9ce7d18bee8e8f0bec20816",
+      "android": {
+        "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-voc-ft-android-1.0.rumodule",
+        "size": 33419456,
+        "sha256": "6ade2fe600272366ac891815d9f231abbf7f85ce545c10c45ac3acd984329745",
+        "minApp": "0.5.0"
+      }
     },
     {
       "id": "karaoke-inst-hq-3",
@@ -29,7 +35,13 @@
       },
       "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-inst-hq-3-1.0.rumodule",
       "size": 14789621,
-      "sha256": "ae994e82ee65e61c33e596c31841e685418e46caaa938035d5a628af76a2a36a"
+      "sha256": "ae994e82ee65e61c33e596c31841e685418e46caaa938035d5a628af76a2a36a",
+      "android": {
+        "url": "https://github.com/1995nvc/ru-store/releases/download/karaoke-models/karaoke-inst-hq-3-android-1.0.rumodule",
+        "size": 33411232,
+        "sha256": "1f4a368178448f72f26a5a3513d31c65f935858e05b715be3c2f6e00ef1d85cf",
+        "minApp": "0.5.0"
+      }
     },
     {
       "id": "karaoke-spleeter",
